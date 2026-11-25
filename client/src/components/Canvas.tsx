@@ -1,23 +1,36 @@
 // react
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 // konva
-import { Stage, Layer, Rect } from "react-konva";
+import { Stage } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { Vector2d } from "konva/lib/types";
 
 // types
-import { DEFAULT_SHAPES } from "../constants/defaultElements.ts";
 import type { ElementsData } from "../types.ts";
+
+// constants
+import { DEFAULT_ELEMENTS } from "../constants/defaultElements.ts";
 
 // zustand
 import { useAppStore } from "../store/index.ts";
+
+// socket.io
 import { socket } from "../socket.ts";
+
+// layers
+import BackgroundLayer from "./canvas/BackgroundLayer.tsx";
+import DrawingLayer from "./canvas/DrawingLayer.tsx";
+// import HighlightLayer from "./canvas/HighlightLayer.tsx"; // still needs fixing
 
 const Canvas = () => {
   const elements = useAppStore((store) => store.elements);
   const selectedTool = useAppStore((store) => store.selectedTool);
-  const addLocalElement = useAppStore((store) => store.addLocalElement);
+  const addLocalElement = useAppStore((store) => store.addLocalElement); // for storing elems locally
+
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(
+    null,
+  );
 
   // loads existing elements when joining the whiteboard
   useEffect(() => {
@@ -68,33 +81,13 @@ const Canvas = () => {
           id: crypto.randomUUID(),
           x: point.x,
           y: point.y,
-          width: DEFAULT_SHAPES.rect.width,
-          height: DEFAULT_SHAPES.rect.height,
-          draggable: DEFAULT_SHAPES.rect.draggable,
-          fill: DEFAULT_SHAPES.rect.fill,
-          stroke: DEFAULT_SHAPES.rect.stroke,
-          strokeWidth: DEFAULT_SHAPES.rect.strokeWidth,
-          rotation: DEFAULT_SHAPES.rect.rotation,
-        };
-
-        addLocalElement(newShape);
-        break;
-      }
-
-      case "arrow": {
-        const newShape: ElementsData = {
-          type: selectedTool,
-          id: crypto.randomUUID(),
-          start: point,
-          end: {
-            x: point.x + 100,
-            y: point.y + 100,
-          },
-          stroke: DEFAULT_SHAPES.arrow.stroke,
-          strokeWidth: DEFAULT_SHAPES.arrow.strokeWidth,
-          pointerLength: DEFAULT_SHAPES.arrow.pointerLength,
-          pointerWidth: DEFAULT_SHAPES.arrow.pointerWidth,
-          draggable: DEFAULT_SHAPES.arrow.draggable,
+          width: DEFAULT_ELEMENTS.rect.width,
+          height: DEFAULT_ELEMENTS.rect.height,
+          draggable: DEFAULT_ELEMENTS.rect.draggable,
+          fill: DEFAULT_ELEMENTS.rect.fill,
+          stroke: DEFAULT_ELEMENTS.rect.stroke,
+          strokeWidth: DEFAULT_ELEMENTS.rect.strokeWidth,
+          rotation: DEFAULT_ELEMENTS.rect.rotation,
         };
 
         addLocalElement(newShape);
@@ -107,35 +100,30 @@ const Canvas = () => {
   }
 
   return (
-    <>
+    <div className="relative w-screen h-screen overflow-hidden">
+      {/* HTML UI Layer goes here (main toolbar / element toolbar) */}
+
       <Stage
         width={window.innerWidth}
         height={window.innerHeight}
         onClick={toolClickedHandler}
       >
-        <Layer>
-          {elements.map((element) => {
-            if (element.type === "rect") {
-              return (
-                <Rect
-                  key={element.id}
-                  x={element.x}
-                  y={element.y}
-                  width={element.width}
-                  height={element.height}
-                  draggable={element.draggable}
-                  fill={element.fill}
-                  stroke={element.stroke}
-                  strokeWidth={element.strokeWidth}
-                  rotation={element.rotation}
-                />
-              );
-            }
-            return null;
-          })}
-        </Layer>
+        <BackgroundLayer
+          width={window.innerWidth}
+          height={window.innerHeight}
+        />
+        <DrawingLayer
+          elements={elements}
+          selectedElementId={selectedElementId}
+          onSelectElement={(id) => setSelectedElementId(id)}
+        />
+        {/* highlight layer not working as intended */}
+        {/* <HighlightLayer
+          elements={elements}
+          selectedElementId={selectedElementId}
+        /> */}
       </Stage>
-    </>
+    </div>
   );
 };
 

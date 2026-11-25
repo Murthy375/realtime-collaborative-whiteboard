@@ -1,4 +1,4 @@
-export const DEFAULT_SHAPES = {
+export const DEFAULT_ELEMENTS = {
   rect: {
     width: 200,
     height: 200,
@@ -8,11 +8,5 @@ export const DEFAULT_SHAPES = {
     stroke: "white",
     strokeWidth: 1,
   },
-  arrow: {
-    stroke: "white",
-    strokeWidth: 3,
-    pointerLength: 10,
-    pointerWidth: 10,
-    draggable: true,
-  },
+  
 };

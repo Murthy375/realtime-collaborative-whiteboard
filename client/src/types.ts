@@ -20,16 +20,5 @@ export type RectData = {
   strokeWidth: number;
 };
 
-export type ArrowData = {
-  type: "arrow";
-  id: string;
-  start: Point;
-  end: Point;
-  stroke: string;
-  strokeWidth: number;
-  pointerLength: number;
-  pointerWidth: number;
-  draggable: boolean;
-};
 
-export type ElementsData = RectData | ArrowData;
+export type ElementsData = RectData;
