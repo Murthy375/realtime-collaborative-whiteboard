@@ -1,3 +1,4 @@
+// express
 import express, { Express, Request, Response, NextFunction } from "express";
 
 const app: Express = express();
@@ -6,6 +7,11 @@ const app: Express = express();
 app.use(express.json());
 
 // routes
+import authRoutes from "./routes/auth.routes.js"
+
+app.use("/api/v1/auth", authRoutes)
+
+// health check route
 app.get("/health", (req: Request, res: Response): void => {
   res.json({ status: "ok" });
 });
