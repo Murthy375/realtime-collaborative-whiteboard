@@ -10,3 +10,6 @@ build/
 
 # logs
 *.log
+
+# Vitest reports and artifacts
+.vitest/
