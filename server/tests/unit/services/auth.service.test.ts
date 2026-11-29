@@ -42,11 +42,11 @@ suite("getUserByEmail suite", () => {
 
   test("return the user when email exists in the database", async () => {
     // Arrange, create fake data
-    const fakeRow = { id: "user_01", email: "foo_bar@exampl.com" };
+    const fakeRow = { id: "user_01", email: "foo_bar@example.com" };
     const mocks = mockGetUserByEmailQueryChain([fakeRow]);
 
     // Act, calling the real `getUserByEmail` function
-    const result = await getUserByEmail("foo_bar@exampl.com");
+    const result = await getUserByEmail("foo_bar@example.com");
 
     // Assert
     expect(result).toStrictEqual(fakeRow);
@@ -107,7 +107,7 @@ suite("registerUserService suite", () => {
       name: "foo_bar",
       fname: "Foo",
       lname: "Bar",
-      email: "foo_bar@exampl.com",
+      email: "foo_bar@example.com",
       password: "foo_bar_passwd",
     });
 
@@ -125,7 +125,7 @@ suite("registerUserService suite", () => {
       name: "foo_bar",
       fname: "Foo",
       lname: "Bar",
-      email: "foo_bar@exampl.com",
+      email: "foo_bar@example.com",
       createdAt: now,
       updatedAt: now,
     };
@@ -139,7 +139,7 @@ suite("registerUserService suite", () => {
       name: "foo_bar",
       fname: "Foo",
       lname: "Bar",
-      email: "foo_bar@exampl.com",
+      email: "foo_bar@example.com",
       password: "foo_bar_passwd",
     });
 
@@ -148,7 +148,7 @@ suite("registerUserService suite", () => {
     expect(insertMocks.insert).toHaveBeenCalledOnce();
     expect(insertMocks.values).toHaveBeenCalledWith(
       expect.objectContaining({
-        email: "foo_bar@exampl.com",
+        email: "foo_bar@example.com",
         password: "foo_bar_passwd",
       }),
     );
