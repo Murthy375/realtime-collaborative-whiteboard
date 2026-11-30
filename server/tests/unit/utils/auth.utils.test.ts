@@ -2,7 +2,22 @@
 import { test, expect, suite, vi, beforeEach } from "vitest";
 
 // utils for testing
-import { hashPassword } from "../../../src/utils/auth.utils";
+import { hashPassword, verifyPassword } from "../../../src/utils/auth.utils";
+
+// bcrypt
+import bcrypt from "bcryptjs";
+
+// mocking bcryptjs
+vi.mock("bcryptjs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("bcryptjs")>();
+  return {
+    ...actual,
+    default: {
+      ...actual.default,
+      compareSync: vi.fn(),
+    },
+  };
+});
 
 suite("hashPassword suite", () => {
   // resets call counts and history before every run
@@ -29,5 +44,48 @@ suite("hashPassword suite", () => {
 
   test("throw when given a non-string input at runtime", () => {
     expect(() => hashPassword(null as unknown as string)).toThrow();
+  });
+});
+
+suite("verifyPassword suite", () => {
+  // resets call counts and history before every run
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("return true as user given password and DB stored password is a match", () => {
+    // Arrange
+    const plainPassword = "right_password";
+    const hashPassword = "fake$hash$of$right$password$for$testing$123";
+    vi.mocked(bcrypt.compareSync).mockReturnValue(true);
+
+    // Act
+    const isPasswordMatch = verifyPassword(plainPassword, hashPassword);
+
+    // Assert
+    expect(bcrypt.compareSync).toHaveBeenCalledOnce();
+    expect(bcrypt.compareSync).toHaveBeenCalledWith(
+      plainPassword,
+      hashPassword,
+    );
+    expect(isPasswordMatch).toBe(true);
+  });
+
+  test("return false as user given password and DB stored password is not a match", () => {
+    // Arrange
+    const plainPassword = "right_password";
+    const hashPassword = "fake$hash$of$right$password$for$testing$123";
+    vi.mocked(bcrypt.compareSync).mockReturnValue(false);
+
+    // Act
+    const isPasswordMatch = verifyPassword(plainPassword, hashPassword);
+
+    // Assert
+    expect(bcrypt.compareSync).toHaveBeenCalledOnce();
+    expect(bcrypt.compareSync).toHaveBeenCalledWith(
+      plainPassword,
+      hashPassword,
+    );
+    expect(isPasswordMatch).toBe(false);
   });
 });
