@@ -161,7 +161,8 @@ suite("generateToken suite", () => {
     const signError = new Error("signing failed"); // this error is thrown when `SignJWT()` method fails
 
     // Act
-    const token = generateToken(fakePayload, secret, expiresIn);
+    mockSign.mockRejectedValueOnce(signError);
+    const token = generateToken(secret, fakePayload, expiresIn);
 
     // Assert
     await expect(token).rejects.toThrow("signing failed");
