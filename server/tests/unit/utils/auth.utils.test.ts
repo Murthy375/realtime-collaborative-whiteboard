@@ -2,10 +2,17 @@
 import { test, expect, suite, vi, beforeEach } from "vitest";
 
 // utils for testing
-import { hashPassword, verifyPassword } from "../../../src/utils/auth.utils";
+import {
+  hashPassword,
+  verifyPassword,
+  generateToken,
+} from "../../../src/utils/auth.utils";
 
 // bcrypt
 import bcrypt from "bcryptjs";
+
+// jose
+import { SignJWT } from "jose";
 
 // mocking bcryptjs
 vi.mock("bcryptjs", async (importOriginal) => {
@@ -87,5 +94,76 @@ suite("verifyPassword suite", () => {
       hashPassword,
     );
     expect(isPasswordMatch).toBe(false);
+  });
+});
+
+// mocking jose (SignJWT)
+const mockSetProtectedHeader = vi.fn().mockReturnThis();
+const mockSetIssuedAt = vi.fn().mockReturnThis();
+const mockSetExpirationTime = vi.fn().mockReturnThis();
+const mockSign = vi.fn().mockResolvedValue("mock.jwt.token");
+
+vi.mock("jose", () => ({
+  SignJWT: vi.fn().mockImplementation(function () {
+    return {
+      setProtectedHeader: mockSetProtectedHeader,
+      setIssuedAt: mockSetIssuedAt,
+      setExpirationTime: mockSetExpirationTime,
+      sign: mockSign,
+    };
+  }),
+}));
+
+type FakePayload = {
+  id: string;
+  name: string;
+  createdAt: string;
+};
+
+suite("generateToken suite", () => {
+  test("return a non-empty JWT string for access token", async () => {
+    // Arrange
+    const secret: string = "some_access_secret";
+
+    const fakePayload: FakePayload = {
+      id: "foo_barid",
+      name: "foo_bar",
+      createdAt: "some_day_foo_bar_was_created",
+    };
+
+    const expiresIn: number = 900;
+
+    // Act
+    const token = await generateToken(secret, fakePayload, expiresIn);
+
+    // Assert
+    expect(typeof token).toBe("string");
+    expect(token.length).toBeGreaterThan(0);
+    expect(token).toBe("mock.jwt.token");
+    expect(SignJWT).toHaveBeenCalledOnce();
+    expect(mockSign).toHaveBeenCalledOnce();
+  });
+
+  test("reject when signing fails", async () => {
+    // if the secret/payload/expiresIn is not sent by the service then `generateToken()` util fails
+
+    // Arrange
+    const secret: string = "some_access_secret";
+
+    const fakePayload: FakePayload = {
+      id: "foo_barid",
+      name: "foo_bar",
+      createdAt: "some_day_foo_bar_was_created",
+    };
+
+    const expiresIn: number = 900;
+
+    const signError = new Error("signing failed"); // this error is thrown when `SignJWT()` method fails
+
+    // Act
+    const token = generateToken(fakePayload, secret, expiresIn);
+
+    // Assert
+    await expect(token).rejects.toThrow("signing failed");
   });
 });
