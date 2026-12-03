@@ -15,10 +15,7 @@ type RegisterUserInput = z.infer<typeof registerUserValidationSchema>;
 
 export async function getUserByEmail(email: string) {
   const [user] = await db
-    .select({
-      id: userTable.id,
-      email: userTable.email,
-    })
+    .select()
     .from(userTable)
     .where(eq(userTable.email, email))
     .limit(1);
