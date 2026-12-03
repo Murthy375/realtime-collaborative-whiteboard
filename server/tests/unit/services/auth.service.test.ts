@@ -5,9 +5,15 @@ import { test, expect, suite, vi, beforeEach } from "vitest";
 import { FakeUserData } from "../../types/auth.types";
 
 // utils
-import { hashPassword } from "../../../src/utils/auth.utils";
+import {
+  hashPassword,
+  verifyPassword,
+  generateToken,
+} from "../../../src/utils/auth.utils";
 vi.mock("../../../src/utils/auth.utils", () => ({
   hashPassword: vi.fn(),
+  verifyPassword: vi.fn(),
+  generateToken: vi.fn(),
 }));
 
 // db
@@ -23,6 +29,7 @@ vi.mock("../../../src/db/postgres-connection", () => ({
 import {
   getUserByEmail,
   registerUserService,
+  loginUserService,
 } from "../../../src/services/auth.service";
 
 // mocked query chain for `getUserByEmail`
@@ -172,5 +179,111 @@ suite("registerUserService suite", () => {
       }),
     );
     expect(result).toStrictEqual(createdUser);
+  });
+});
+
+suite("loginUserService suite", () => {
+  // resets call counts and history before every run
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("return JWT tokens and user info", async () => {
+    // Arrange
+    const inputEmail: string = "foo_bar@example.com";
+    const inputPassword: string = "foo_bar_password";
+
+    const now = new Date("2026-12-03T00:00:00.000Z");
+    const fakeUserData: FakeUserData = {
+      id: "foo_bar_01",
+      name: "foo_bar",
+      fname: "Foo",
+      lname: "Bar",
+      email: "foo_bar@example.com",
+      password: "foo_bar_password",
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const selectMocks = mockGetUserByEmailQueryChain([fakeUserData]);
+    vi.mocked(verifyPassword).mockReturnValue(true);
+    vi.mocked(generateToken)
+      .mockResolvedValueOnce("mock_access_token")
+      .mockResolvedValueOnce("mock_refresh_token");
+
+    // Act
+    const result = await loginUserService(inputEmail, inputPassword);
+
+    // Assert
+    expect(selectMocks.select).toHaveBeenCalledOnce();
+    expect(selectMocks.limit).toHaveBeenCalledWith(1);
+    expect(verifyPassword).toHaveBeenCalledWith(
+      inputPassword,
+      fakeUserData.password,
+    );
+    expect(generateToken).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({
+      accessToken: "mock_access_token",
+      refreshToken: "mock_refresh_token",
+      user: {
+        id: fakeUserData.id,
+        name: fakeUserData.name,
+        fname: fakeUserData.fname,
+        lname: fakeUserData.lname,
+        email: fakeUserData.email,
+        createdAt: fakeUserData.createdAt,
+        updatedAt: fakeUserData.updatedAt,
+      },
+    });
+  });
+
+  test("return null when user email does not exist", async () => {
+    // Arrange
+    const inputEmail: string = "foo_bar@example.com";
+    const inputPassword: string = "foo_bar_password";
+
+    mockGetUserByEmailQueryChain([]);
+
+    // Act
+    const result = await loginUserService(inputEmail, inputPassword);
+
+    // Assert
+    expect(result).toBeNull();
+    expect(verifyPassword).not.toHaveBeenCalled();
+    expect(generateToken).not.toHaveBeenCalled();
+  });
+
+  test("return null when password does not match", async () => {
+    // Arrange
+    const inputEmail: string = "foo_bar@example.com";
+    const inputPassword: string = "wrong_foo_bar_password";
+
+    const now = new Date("2026-12-03T00:00:00.000Z");
+    const fakeUserData: FakeUserData = {
+      id: "foo_bar_01",
+      name: "foo_bar",
+      fname: "Foo",
+      lname: "Bar",
+      email: "foo_bar@example.com",
+      password: "foo_bar_password",
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const selectMocks = mockGetUserByEmailQueryChain([fakeUserData]);
+    vi.mocked(verifyPassword).mockReturnValue(false);
+
+    // Act
+    const result = await loginUserService(inputEmail, inputPassword);
+
+    // Assert
+    expect(result).toBeNull();
+    expect(selectMocks).toHaveBeenCalledOnce();
+    expect(selectMocks.limit).toHaveBeenCalledWith(1);
+    expect(verifyPassword).toHaveBeenCalledWith(
+      inputPassword,
+      fakeUserData.password,
+    );
+    expect(generateToken).not.toHaveBeenCalled();
   });
 });
