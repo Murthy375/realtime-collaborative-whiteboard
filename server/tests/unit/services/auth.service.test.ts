@@ -1,19 +1,17 @@
 // vitest
 import { test, expect, suite, vi, beforeEach } from "vitest";
 
-// utils for testing
+// types
+import { FakeUserData } from "../../types/auth.types";
+
+// utils
 import { hashPassword } from "../../../src/utils/auth.utils";
+vi.mock("../../../src/utils/auth.utils", () => ({
+  hashPassword: vi.fn(),
+}));
 
-// modules for testing
+// db
 import { db } from "../../../src/db/postgres-connection";
-
-// services for testing
-import {
-  getUserByEmail,
-  registerUserService,
-} from "../../../src/services/auth.service";
-
-// mocked db module
 vi.mock("../../../src/db/postgres-connection", () => ({
   db: {
     select: vi.fn(),
@@ -21,10 +19,14 @@ vi.mock("../../../src/db/postgres-connection", () => ({
   },
 }));
 
+// services
+import {
+  getUserByEmail,
+  registerUserService,
+} from "../../../src/services/auth.service";
+
 // mocked query chain for `getUserByEmail`
-function mockGetUserByEmailQueryChain(
-  rows: Array<{ id: string; email: string }>,
-) {
+function mockGetUserByEmailQueryChain(rows: FakeUserData[]) {
   const limit = vi.fn().mockResolvedValue(rows);
   const where = vi.fn().mockReturnValue({ limit });
   const from = vi.fn().mockReturnValue({ where });
@@ -42,15 +44,26 @@ suite("getUserByEmail suite", () => {
 
   test("return the user when email exists in the database", async () => {
     // Arrange, create fake data
-    const fakeRow = { id: "user_01", email: "foo_bar@example.com" };
-    const mocks = mockGetUserByEmailQueryChain([fakeRow]);
+    const now = new Date("2026-12-03T00:00:00.000Z");
+    const fakeUserData: FakeUserData = {
+      id: "foo_bar_01",
+      name: "foo_bar",
+      fname: "Foo",
+      lname: "Bar",
+      email: "foo_bar@example.com",
+      password: "foo_bar_password",
+      createdAt: now,
+      updatedAt: now,
+    };
+    const mocks = mockGetUserByEmailQueryChain([fakeUserData]);
 
     // Act, calling the real `getUserByEmail` function
     const result = await getUserByEmail("foo_bar@example.com");
 
     // Assert
-    expect(result).toStrictEqual(fakeRow);
+    expect(result).toStrictEqual(fakeUserData);
     expect(mocks.select).toHaveBeenCalledOnce();
+    expect(mocks.select).toHaveBeenCalledWith();
     expect(mocks.limit).toHaveBeenCalledWith(1);
   });
 
@@ -65,10 +78,6 @@ suite("getUserByEmail suite", () => {
     expect(result).toBeUndefined();
   });
 });
-
-vi.mock("../../../src/utils/auth.utils", () => ({
-  hashPassword: vi.fn(),
-}));
 
 type CreatedUserRow = {
   id: string;
@@ -98,9 +107,19 @@ suite("registerUserService suite", () => {
 
   test("return null when a user with the email already exists", async () => {
     // Arrange, mocking `getUserByEmail` which queries an existing user
-    mockGetUserByEmailQueryChain([
-      { id: "user_01", email: "alice@example.com" },
-    ]);
+    const now = new Date("2026-12-03T00:00:00.000Z");
+    const fakeUserData: FakeUserData = {
+      id: "foo_bar_01",
+      name: "foo_bar",
+      fname: "Foo",
+      lname: "Bar",
+      email: "foo_bar@example.com",
+      password: "foo_bar_password",
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    mockGetUserByEmailQueryChain([fakeUserData]);
 
     // Act
     const result = await registerUserService({
@@ -130,7 +149,7 @@ suite("registerUserService suite", () => {
       updatedAt: now,
     };
 
-    mockGetUserByEmailQueryChain([]); // // [] means zero matching rows found in the db
+    mockGetUserByEmailQueryChain([]); // [] means zero matching rows found in the db
     vi.mocked(hashPassword).mockReturnValue("foo_bar_passwd");
     const insertMocks = mockRegisterNewUserQueryChain([createdUser]);
 
