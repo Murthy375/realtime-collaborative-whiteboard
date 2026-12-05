@@ -6,8 +6,15 @@ import { eq } from "drizzle-orm";
 // validation
 import { registerUserValidationSchema } from "../validations/auth.schema.js";
 
+// types
+import type { ServiceResult } from "../types/common.types.js";
+
 // utils
-import { hashPassword } from "../utils/auth.utils.js";
+import {
+  generateToken,
+  hashPassword,
+  verifyPassword,
+} from "../utils/auth.utils.js";
 
 // zod
 import type { z } from "zod";
@@ -22,6 +29,11 @@ export async function getUserByEmail(email: string) {
 
   return user;
 }
+
+type LoginUserInfo = Pick<
+  NonNullable<Awaited<ReturnType<typeof getUserByEmail>>>,
+  "id" | "name" | "fname" | "lname" | "email" | "createdAt" | "updatedAt"
+>;
 
 export async function registerUserService(input: RegisterUserInput) {
   const existingUser = await getUserByEmail(input.email);
@@ -47,4 +59,56 @@ export async function registerUserService(input: RegisterUserInput) {
     });
 
   return user;
+}
+
+export async function loginUserService(
+  email: string,
+  password: string,
+): Promise<
+  ServiceResult<{
+    accessToken: string;
+    refreshToken: string;
+    user: LoginUserInfo;
+  }>
+> {
+  const user = await getUserByEmail(email);
+
+  if (!user || !verifyPassword(password, user.password)) {
+    return {
+      success: false,
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
+      },
+    };
+  }
+
+  const tokenPayload = { id: user.id, email: user.email };
+  const accessToken = await generateToken(
+    process.env.ACCESS_TOKEN_SECRET ?? "",
+    tokenPayload,
+    900,
+  );
+  const refreshToken = await generateToken(
+    process.env.REFRESH_TOKEN_SECRET ?? "",
+    tokenPayload,
+    604800,
+  );
+
+  return {
+    success: true,
+    data: {
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        name: user.name,
+        fname: user.fname,
+        lname: user.lname,
+        email: user.email,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+    },
+  };
 }
