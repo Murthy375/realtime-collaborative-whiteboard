@@ -222,22 +222,25 @@ suite("loginUserService suite", () => {
       fakeUserData.password,
     );
     expect(generateToken).toHaveBeenCalledTimes(2);
-    expect(result).toEqual({
-      accessToken: "mock_access_token",
-      refreshToken: "mock_refresh_token",
-      user: {
-        id: fakeUserData.id,
-        name: fakeUserData.name,
-        fname: fakeUserData.fname,
-        lname: fakeUserData.lname,
-        email: fakeUserData.email,
-        createdAt: fakeUserData.createdAt,
-        updatedAt: fakeUserData.updatedAt,
+    expect(result).toStrictEqual({
+      success: true,
+      data: {
+        accessToken: "mock_access_token",
+        refreshToken: "mock_refresh_token",
+        user: {
+          id: fakeUserData.id,
+          name: fakeUserData.name,
+          fname: fakeUserData.fname,
+          lname: fakeUserData.lname,
+          email: fakeUserData.email,
+          createdAt: fakeUserData.createdAt,
+          updatedAt: fakeUserData.updatedAt,
+        },
       },
     });
   });
 
-  test("return null when user email does not exist", async () => {
+  test("return appropriate status code and error message when user email does not exist", async () => {
     // Arrange
     const inputEmail: string = "foo_bar@example.com";
     const inputPassword: string = "foo_bar_password";
@@ -248,12 +251,18 @@ suite("loginUserService suite", () => {
     const result = await loginUserService(inputEmail, inputPassword);
 
     // Assert
-    expect(result).toBeNull();
+    expect(result).toStrictEqual({
+      success: false,
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
+      },
+    });
     expect(verifyPassword).not.toHaveBeenCalled();
     expect(generateToken).not.toHaveBeenCalled();
   });
 
-  test("return null when password does not match", async () => {
+  test("return appropriate status code and error message when password does not match", async () => {
     // Arrange
     const inputEmail: string = "foo_bar@example.com";
     const inputPassword: string = "wrong_foo_bar_password";
@@ -277,7 +286,13 @@ suite("loginUserService suite", () => {
     const result = await loginUserService(inputEmail, inputPassword);
 
     // Assert
-    expect(result).toBeNull();
+    expect(result).toStrictEqual({
+      success: false,
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
+      },
+    });
     expect(selectMocks).toHaveBeenCalledOnce();
     expect(selectMocks.limit).toHaveBeenCalledWith(1);
     expect(verifyPassword).toHaveBeenCalledWith(
