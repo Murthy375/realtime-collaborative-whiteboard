@@ -293,7 +293,7 @@ suite("loginUserService suite", () => {
         message: "Invalid email or password",
       },
     });
-    expect(selectMocks).toHaveBeenCalledOnce();
+    expect(selectMocks.select).toHaveBeenCalledOnce();
     expect(selectMocks.limit).toHaveBeenCalledWith(1);
     expect(verifyPassword).toHaveBeenCalledWith(
       inputPassword,
