@@ -7,3 +7,8 @@ export const registerUserValidationSchema = z.object({
   email: email("Invalid email address"),
   password: string().min(6, "Password must be at least 6 characters long"),
 });
+
+export const loginUserValidationSchema = z.object({
+  email: email("Invalid email format").trim().toLowerCase(),
+  password: string().min(1, "Password is required"),
+});
