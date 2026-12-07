@@ -4,7 +4,7 @@ export type FakeUserData = {
   fname: string;
   lname: string;
   email: string;
-  password: string;
+  password?: string;
   createdAt: Date;
   updatedAt: Date;
 };
