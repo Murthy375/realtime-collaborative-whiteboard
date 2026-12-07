@@ -3,6 +3,9 @@ import { db } from "../db/postgres-connection.js";
 import { userTable } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 
+// env
+import "dotenv/config";
+
 // validation
 import { registerUserValidationSchema } from "../validations/auth.schema.js";
 
@@ -83,17 +86,17 @@ export async function loginUserService(
     };
   }
 
+  const accessSecret = process.env.JWT_ACCESS_SECRET;
+  const refreshSecret = process.env.JWT_REFRESH_SECRET;
+
+  if (!accessSecret || !refreshSecret) {
+    throw new Error("JWT secrets are not configured in environment variables");
+  }
+
   const tokenPayload = { id: user.id, email: user.email };
-  const accessToken = await generateToken(
-    process.env.ACCESS_TOKEN_SECRET ?? "",
-    tokenPayload,
-    900,
-  );
-  const refreshToken = await generateToken(
-    process.env.REFRESH_TOKEN_SECRET ?? "",
-    tokenPayload,
-    604800,
-  );
+
+  const accessToken = await generateToken(accessSecret, tokenPayload, 900);
+  const refreshToken = await generateToken(refreshSecret, tokenPayload, 604800);
 
   return {
     success: true,
