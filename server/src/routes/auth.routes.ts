@@ -14,7 +14,7 @@ import {
   loginUserController,
 } from "../controllers/auth.controller.js";
 
-router.post("/register", registerUserController);
+router.post("/register", validateRegisterRequest, registerUserController);
 router.post("/login", validateLoginRequest, loginUserController);
 
 export default router;
