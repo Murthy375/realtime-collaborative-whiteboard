@@ -1,4 +1,5 @@
 // konva
+import type Konva from "konva";
 import { Layer } from "react-konva";
 
 // types
@@ -12,19 +13,24 @@ import RectElement from "./elements/RectElement.tsx";
 
 interface DrawingLayerProps {
   elements: ElementsData[];
-  selectedElementId?: string | null;
-  onSelectElement?: (id: string) => void;
+  onSelectElement?: (id: string, isShiftKey: boolean) => void;
+  onChangeElement?: (id: string, attrs: Partial<ElementsData>) => void;
+  registerNode?: (id: string, node: Konva.Node | null) => void;
 }
 
-const DrawingLayer = ({ elements, onSelectElement }: DrawingLayerProps) => {
+const DrawingLayer = ({
+  elements,
+  onSelectElement,
+  onChangeElement,
+  registerNode,
+}: DrawingLayerProps) => {
   const selectedTool = useAppStore((store) => store.selectedTool);
 
-  function isToolSelect(selectedTool: string): boolean {
-    if (selectedTool === "select") {
-      return true;
-    }
-    return false;
+  function isToolSelect(tool: string): boolean {
+    return tool === "select";
   }
+
+  const selectActive = isToolSelect(selectedTool);
 
   return (
     <Layer>
@@ -35,8 +41,10 @@ const DrawingLayer = ({ elements, onSelectElement }: DrawingLayerProps) => {
               <RectElement
                 key={element.id}
                 element={element}
-                draggable={isToolSelect(selectedTool)}
-                onSelect={onSelectElement}
+                draggable={selectActive}
+                onSelect={selectActive ? onSelectElement : undefined}
+                onChange={onChangeElement}
+                registerNode={registerNode}
               />
             );
           default:

@@ -1,10 +1,11 @@
 // react
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // konva
-import { Stage } from "react-konva";
+import Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { Vector2d } from "konva/lib/types";
+import { Stage } from "react-konva";
 
 // types
 import type { ElementsData } from "../types.ts";
@@ -21,18 +22,30 @@ import { socket } from "../socket.ts";
 // layers
 import BackgroundLayer from "./canvas/BackgroundLayer.tsx";
 import DrawingLayer from "./canvas/DrawingLayer.tsx";
-// import HighlightLayer from "./canvas/HighlightLayer.tsx"; // still needs fixing
+import HighlightLayer, { type SelectionBox } from "./canvas/HighlightLayer.tsx";
 
 const Canvas = () => {
   const elements = useAppStore((store) => store.elements);
   const selectedTool = useAppStore((store) => store.selectedTool);
-  const addLocalElement = useAppStore((store) => store.addLocalElement); // for storing elems locally
+  const addLocalElement = useAppStore((store) => store.addLocalElement);
+  const updateLocalElement = useAppStore((store) => store.updateLocalElement);
 
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(
-    null,
-  );
+  const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
+  const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
 
-  // loads existing elements when joining the whiteboard
+  const nodeMapRef = useRef(new Map<string, Konva.Node>());
+  const selectionStartRef = useRef<Vector2d | null>(null);
+  const didDragSelectRef = useRef(false);
+
+  // Clear selection whenever user switches away from the "select" tool
+  useEffect(() => {
+    if (selectedTool !== "select") {
+      setSelectedElementIds([]);
+      setSelectionBox(null);
+    }
+  }, [selectedTool]);
+
+  // Loads existing elements when joining the whiteboard
   useEffect(() => {
     const onInitialElements = (data: string) => {
       let parsedData: unknown;
@@ -51,7 +64,6 @@ const Canvas = () => {
       useAppStore.getState().updateElements(parsedData);
     };
 
-    // listen for elements and update the store
     const onRecieveElements = (newElement: ElementsData) => {
       useAppStore.getState().addRemoteElement(newElement);
     };
@@ -65,13 +77,108 @@ const Canvas = () => {
     };
   }, []);
 
-  function toolClickedHandler(evt: KonvaEventObject<MouseEvent>): void {
-    // give me x and y co-ordonates,
-    // so that later I can place my shape(s) at that right exact poition(x, y) on the canvas(Stage)
+  const registerNode = useCallback((id: string, node: Konva.Node | null) => {
+    if (node) {
+      nodeMapRef.current.set(id, node);
+    } else {
+      nodeMapRef.current.delete(id);
+    }
+  }, []);
+
+  const handleSelectElement = useCallback((id: string, isShiftKey: boolean) => {
+    setSelectedElementIds((prev) => {
+      if (isShiftKey) {
+        return prev.includes(id)
+          ? prev.filter((item) => item !== id)
+          : [...prev, id];
+      }
+      // Keep multi-selection intact if clicking an already-selected shape to drag the group
+      if (prev.includes(id)) return prev;
+      return [id];
+    });
+  }, []);
+
+  // Resolve live Konva nodes for the Transformer
+  const selectedNodes = useMemo(() => {
+    if (selectedTool !== "select") return [];
+    return selectedElementIds
+      .map((id) => nodeMapRef.current.get(id))
+      .filter((node): node is Konva.Node => Boolean(node));
+  }, [selectedElementIds, selectedTool, elements]);
+
+  // Start marquee drag-select on empty canvas
+  const handleStageMouseDown = (evt: KonvaEventObject<MouseEvent>) => {
+    const stage = evt.target.getStage();
+    if (!stage || evt.target !== stage) return;
+
+    if (selectedTool === "select") {
+      const pos = stage.getRelativePointerPosition();
+      if (!pos) return;
+      selectionStartRef.current = pos;
+      didDragSelectRef.current = false;
+      setSelectionBox({ x: pos.x, y: pos.y, width: 0, height: 0 });
+    }
+  };
+
+  // Resize marquee selection box while dragging
+  const handleStageMouseMove = (evt: KonvaEventObject<MouseEvent>) => {
+    if (!selectionStartRef.current || selectedTool !== "select") return;
     const stage = evt.target.getStage();
     if (!stage) return;
 
-    const point: Vector2d | null = stage.getPointerPosition();
+    const pos = stage.getRelativePointerPosition();
+    if (!pos) return;
+
+    const start = selectionStartRef.current;
+    const width = Math.abs(pos.x - start.x);
+    const height = Math.abs(pos.y - start.y);
+
+    if (width > 3 || height > 3) {
+      didDragSelectRef.current = true;
+    }
+
+    setSelectionBox({
+      x: Math.min(start.x, pos.x),
+      y: Math.min(start.y, pos.y),
+      width,
+      height,
+    });
+  };
+
+  // Finish marquee drag-select and find intersecting shapes
+  const handleStageMouseUp = () => {
+    if (!selectionStartRef.current) return;
+
+    if (didDragSelectRef.current && selectionBox) {
+      const matchedIds: string[] = [];
+      nodeMapRef.current.forEach((node, id) => {
+        const nodeBox = node.getClientRect();
+        if (Konva.Util.haveIntersection(selectionBox, nodeBox)) {
+          matchedIds.push(id);
+        }
+      });
+      setSelectedElementIds(matchedIds);
+    }
+
+    selectionStartRef.current = null;
+    setSelectionBox(null);
+  };
+
+  // Handle single click on empty canvas (deselect or place new shape)
+  function toolClickedHandler(evt: KonvaEventObject<MouseEvent>): void {
+    const stage = evt.target.getStage();
+    if (!stage || evt.target !== stage) return;
+
+    if (selectedTool === "select") {
+      // Only clear selection if this click wasn't the end of a marquee drag
+      if (!didDragSelectRef.current) {
+        setSelectedElementIds([]);
+      }
+      didDragSelectRef.current = false;
+      return;
+    }
+
+    const point: Vector2d | null = stage.getRelativePointerPosition();
     if (!point) return;
 
     switch (selectedTool) {
@@ -101,11 +208,12 @@ const Canvas = () => {
 
   return (
     <div className="relative w-screen h-screen overflow-hidden">
-      {/* HTML UI Layer goes here (main toolbar / element toolbar) */}
-
       <Stage
         width={window.innerWidth}
         height={window.innerHeight}
+        onMouseDown={handleStageMouseDown}
+        onMouseMove={handleStageMouseMove}
+        onMouseUp={handleStageMouseUp}
         onClick={toolClickedHandler}
       >
         <BackgroundLayer
@@ -114,14 +222,14 @@ const Canvas = () => {
         />
         <DrawingLayer
           elements={elements}
-          selectedElementId={selectedElementId}
-          onSelectElement={(id) => setSelectedElementId(id)}
+          onSelectElement={handleSelectElement}
+          onChangeElement={updateLocalElement}
+          registerNode={registerNode}
         />
-        {/* highlight layer not working as intended */}
-        {/* <HighlightLayer
-          elements={elements}
-          selectedElementId={selectedElementId}
-        /> */}
+        <HighlightLayer
+          selectedNodes={selectedNodes}
+          selectionBox={selectionBox}
+        />
       </Stage>
     </div>
   );

@@ -11,6 +11,7 @@ export interface ElementsState {
   updateElements: (newElements: ElementsData[]) => void;
   addRemoteElement: (newElement: ElementsData) => void;
   addLocalElement: (newElement: ElementsData) => void;
+  updateLocalElement: (id: string, attrs: Partial<ElementsData>) => void;
 }
 
 export type AppStoreTypes = SelectedToolState & ElementsState;

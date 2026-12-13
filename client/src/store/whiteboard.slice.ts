@@ -32,4 +32,10 @@ export const elementsSlice: StateCreator<
     set((state) => ({ elements: [...state.elements, element] })); // for user drawan elements to be shown on the current user's canvas and
     socket.emit("drawing-elements", element); // emit the drawn element to the server for broadcasting to other users
   },
+  updateLocalElement: (id, attrs) =>
+    set((state) => ({
+      elements: state.elements.map((el) =>
+        el.id === id ? ({ ...el, ...attrs } as typeof el) : el,
+      ),
+    })),
 });
