@@ -10,6 +10,7 @@ const App = () => {
     <BrowserRouter>
       <Routes>
         <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Login />} />
         <Route>
           <Route element={<Layout />}>
             {/* routes that need Layout, like Home, Whiteboard, etc */}
