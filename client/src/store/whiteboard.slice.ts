@@ -5,7 +5,12 @@ import type { StateCreator } from "zustand";
 import { socket } from "../socket";
 
 // types
-import type { AppStoreTypes, ElementsState, SelectedToolState } from "./types";
+import type {
+  AppStoreTypes,
+  ElementsState,
+  SelectedToolState,
+  CursorsState,
+} from "./types";
 
 export const selectedToolSlice: StateCreator<
   AppStoreTypes,
@@ -38,4 +43,23 @@ export const elementsSlice: StateCreator<
         el.id === id ? ({ ...el, ...attrs } as typeof el) : el,
       ),
     })),
+});
+
+export const cursorsSlice: StateCreator<AppStoreTypes, [], [], CursorsState> = (
+  set,
+) => ({
+  remoteCursors: {},
+  updateRemoteCursor: (cursor) =>
+    set((state) => ({
+      remoteCursors: {
+        ...state.remoteCursors,
+        [cursor.userId]: cursor,
+      },
+    })),
+  removeRemoteCursor: (userId) =>
+    set((state) => {
+      const { [userId]: _, ...remaining } = state.remoteCursors;
+      return { remoteCursors: remaining };
+    }),
+  clearRemoteCursors: () => set(() => ({ remoteCursors: {} })),
 });

@@ -15,7 +15,7 @@ export const registerWhiteboardHandlers = (io: Server, socket: Socket) => {
     try {
       socket.join(whiteboardId);
 
-      // add the socket id to the set of users of the whiteboard in redis(as a set)
+      // track the active whiteboard on the socket instance
       socket.data.whiteboardId = whiteboardId;
       await redis.sadd(
         getBannerKeyForWhiteboardForUsers(whiteboardId),
@@ -23,13 +23,13 @@ export const registerWhiteboardHandlers = (io: Server, socket: Socket) => {
       );
       socket.to(whiteboardId).emit("user-joined", socket.id);
 
-      // get the list of users in the whiteboard from redis & emit it to all clients in the whiteboard
+      // broadcast updated member list only to clients in this whiteboard room
       const members = await redis.smembers(
         getBannerKeyForWhiteboardForUsers(whiteboardId),
       );
-      io.emit("whiteboard-members", members);
+      io.to(whiteboardId).emit("whiteboard-members", members);
 
-      // Redis stores each element as a JSON value in a hash field.
+      // redis stores each element as a JSON value in a hash field
       const storedElements = await redis.hgetall(
         getBannerKeyForWhiteboardForElements(whiteboardId),
       );
@@ -40,13 +40,46 @@ export const registerWhiteboardHandlers = (io: Server, socket: Socket) => {
         },
       );
 
-      // Send the initial data only to the client that just joined.
+      // send initial elements only to the client that just joined
       socket.emit(
         "whiteboard-elements",
         JSON.stringify(whiteboardElementsData),
       );
     } catch (error) {
       console.error("join-whiteboard failed", error);
+    }
+  });
+
+  // lop-level listener, relay cursor coordinates to everyone else in the user's active room
+  socket.on("move-cursor", ({ x, y }: { x: number; y: number }) => {
+    const whiteboardId = socket.data.whiteboardId as string | undefined;
+    if (!whiteboardId) return;
+
+    socket.to(whiteboardId).emit("move-cursor", {
+      userId: socket.id,
+      x,
+      y,
+    });
+  });
+
+  // top-level listener: clean up Redis membership and notify peers to remove cursor
+  socket.on("disconnecting", async () => {
+    const whiteboardId = socket.data.whiteboardId as string | undefined;
+    if (!whiteboardId) return;
+
+    try {
+      await redis.srem(
+        getBannerKeyForWhiteboardForUsers(whiteboardId),
+        socket.id,
+      );
+      socket.to(whiteboardId).emit("user-left", socket.id);
+
+      const members = await redis.smembers(
+        getBannerKeyForWhiteboardForUsers(whiteboardId),
+      );
+      io.to(whiteboardId).emit("whiteboard-members", members);
+    } catch (error) {
+      console.error("disconnecting cleanup failed", error);
     }
   });
 };

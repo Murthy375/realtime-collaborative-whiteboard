@@ -9,6 +9,7 @@ import { Stage } from "react-konva";
 
 // types
 import type { ElementsData } from "../types.ts";
+import type { CursorData } from "../store/types.ts";
 
 // constants
 import { DEFAULT_ELEMENTS } from "../constants/defaultElements.ts";
@@ -21,8 +22,11 @@ import { socket } from "../socket.ts";
 
 // layers
 import BackgroundLayer from "./canvas/BackgroundLayer.tsx";
+import CursorLayer from "./canvas/CursorLayer.tsx";
 import DrawingLayer from "./canvas/DrawingLayer.tsx";
 import HighlightLayer, { type SelectionBox } from "./canvas/HighlightLayer.tsx";
+
+const CURSOR_EMIT_INTERVAL_MS = 40;
 
 const Canvas = () => {
   const elements = useAppStore((store) => store.elements);
@@ -36,6 +40,7 @@ const Canvas = () => {
   const nodeMapRef = useRef(new Map<string, Konva.Node>());
   const selectionStartRef = useRef<Vector2d | null>(null);
   const didDragSelectRef = useRef(false);
+  const lastCursorEmitRef = useRef<number>(0);
 
   // Clear selection whenever user switches away from the "select" tool
   useEffect(() => {
@@ -45,7 +50,7 @@ const Canvas = () => {
     }
   }, [selectedTool]);
 
-  // Loads existing elements when joining the whiteboard
+  // Listen for initial elements, remote elements, and remote cursor movement
   useEffect(() => {
     const onInitialElements = (data: string) => {
       let parsedData: unknown;
@@ -68,12 +73,18 @@ const Canvas = () => {
       useAppStore.getState().addRemoteElement(newElement);
     };
 
+    const onCursorMoved = (data: CursorData) => {
+      useAppStore.getState().updateRemoteCursor(data);
+    };
+
     socket.on("whiteboard-elements", onInitialElements);
     socket.on("drawing-data", onRecieveElements);
+    socket.on("move-cursor", onCursorMoved);
 
     return () => {
       socket.off("whiteboard-elements", onInitialElements);
       socket.off("drawing-data", onRecieveElements);
+      socket.off("move-cursor", onCursorMoved);
     };
   }, []);
 
@@ -92,7 +103,6 @@ const Canvas = () => {
           ? prev.filter((item) => item !== id)
           : [...prev, id];
       }
-      // Keep multi-selection intact if clicking an already-selected shape to drag the group
       if (prev.includes(id)) return prev;
       return [id];
     });
@@ -120,14 +130,23 @@ const Canvas = () => {
     }
   };
 
-  // Resize marquee selection box while dragging
+  // Broadcast throttled cursor position & update marquee selection box
   const handleStageMouseMove = (evt: KonvaEventObject<MouseEvent>) => {
-    if (!selectionStartRef.current || selectedTool !== "select") return;
     const stage = evt.target.getStage();
     if (!stage) return;
 
     const pos = stage.getRelativePointerPosition();
     if (!pos) return;
+
+    // 1. Throttled cursor broadcast (runs regardless of active tool or drag state)
+    const now = Date.now();
+    if (now - lastCursorEmitRef.current >= CURSOR_EMIT_INTERVAL_MS) {
+      lastCursorEmitRef.current = now;
+      socket.emit("move-cursor", { x: pos.x, y: pos.y });
+    }
+
+    // 2. Resize marquee selection box if actively drag-selecting
+    if (!selectionStartRef.current || selectedTool !== "select") return;
 
     const start = selectionStartRef.current;
     const width = Math.abs(pos.x - start.x);
@@ -170,7 +189,6 @@ const Canvas = () => {
     if (!stage || evt.target !== stage) return;
 
     if (selectedTool === "select") {
-      // Only clear selection if this click wasn't the end of a marquee drag
       if (!didDragSelectRef.current) {
         setSelectedElementIds([]);
       }
@@ -230,6 +248,7 @@ const Canvas = () => {
           selectedNodes={selectedNodes}
           selectionBox={selectionBox}
         />
+        <CursorLayer />
       </Stage>
     </div>
   );

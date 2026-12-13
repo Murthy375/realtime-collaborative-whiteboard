@@ -5,10 +5,15 @@ import { create } from "zustand";
 import type { AppStoreTypes } from "./types";
 
 // slices
-import { selectedToolSlice, elementsSlice } from "./whiteboard.slice";
+import {
+  selectedToolSlice,
+  elementsSlice,
+  cursorsSlice,
+} from "./whiteboard.slice";
 
 // wiring
-export const useAppStore = create<AppStoreTypes>() ((...setGetApi) => ({
-    ...selectedToolSlice(...setGetApi),
-    ...elementsSlice(...setGetApi),
-}))
+export const useAppStore = create<AppStoreTypes>()((...setGetApi) => ({
+  ...selectedToolSlice(...setGetApi),
+  ...elementsSlice(...setGetApi),
+  ...cursorsSlice(...setGetApi),
+}));
